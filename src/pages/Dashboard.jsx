@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useLocation, useOutletContext } from 'react-router-dom';
 import { Plus } from 'lucide-react';
 import Today from './Today';
 import Week from './Week';
@@ -8,6 +8,9 @@ import EntryModal from '../components/modals/EntryModal';
 
 const Dashboard = () => {
   const location = useLocation();
+  const context = useOutletContext();
+  const { selectedWorkspace, selectedProject, onSaveEntry } = context;
+
   const [currentDate, setCurrentDate] = useState(new Date());
   const [selectedDate, setSelectedDate] = useState(new Date());
   const [entries, setEntries] = useState({});
@@ -36,19 +39,18 @@ const Dashboard = () => {
     return currentStreak;
   }, [entries]);
 
-  const handleAddEntry = (text) => {
+  const handleAddEntry = (entryData) => {
     const dateKey = selectedDate.toISOString().split('T')[0];
+    const newEntry = {
+      ...entryData,
+      timestamp: new Date().toISOString(),
+      id: Date.now(),
+    };
     setEntries({
       ...entries,
-      [dateKey]: [
-        ...(entries[dateKey] || []),
-        {
-          text,
-          timestamp: new Date().toISOString(),
-          id: Date.now(),
-        },
-      ],
+      [dateKey]: [...(entries[dateKey] || []), newEntry],
     });
+    onSaveEntry(newEntry);
   };
 
   const formatDate = (date) => {
@@ -135,6 +137,8 @@ const Dashboard = () => {
         isOpen={showEntryModal}
         onClose={() => setShowEntryModal(false)}
         onSave={handleAddEntry}
+        selectedWorkspace={selectedWorkspace}
+        selectedProject={selectedProject}
       />
     </>
   );
