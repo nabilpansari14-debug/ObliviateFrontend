@@ -1,57 +1,83 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Outlet } from 'react-router-dom';
 import Sidebar from './Sidebar';
-import WorkspaceModal from './modals/WorkspaceModal';
-import ProjectModal from './modals/ProjectModal';
+import { workspaceAPI, projectAPI, entryAPI } from '../services/workspaces';
 
 const Layout = () => {
-  // Mock data - replace with API calls
-  const [workspaces, setWorkspaces] = useState([
-    { id: 1, name: 'Acme Corp', workspace_type: 'company', is_active: true },
-    { id: 2, name: 'Side Projects', workspace_type: 'personal', is_active: true },
-  ]);
-
-  const [projects, setProjects] = useState([
-    { id: 1, workspace_id: 1, name: 'Product Launch', description: '' },
-    { id: 2, workspace_id: 1, name: 'API Redesign', description: '' },
-    { id: 3, workspace_id: 2, name: 'Portfolio Website', description: '' },
-  ]);
-
+  const [workspaces, setWorkspaces] = useState([]);
   const [entries, setEntries] = useState([]);
   const [skills, setSkills] = useState([]);
   const [skillLogs, setSkillLogs] = useState([]);
+  const [loading, setLoading] = useState(true);
 
-  const [selectedWorkspace, setSelectedWorkspace] = useState(workspaces[0] || null);
-  const [selectedProject, setSelectedProject] = useState(null);
+  // Fetch workspaces on mount
+  useEffect(() => {
+    fetchWorkspaces();
+  }, []);
 
-  const [showWorkspaceModal, setShowWorkspaceModal] = useState(false);
-  const [showProjectModal, setShowProjectModal] = useState(false);
-
-  const handleCreateWorkspace = (data) => {
-    const newWorkspace = { ...data, id: Date.now(), is_active: true };
-    setWorkspaces([...workspaces, newWorkspace]);
-  };
-
-  const handleUpdateWorkspace = (data) => {
-    setWorkspaces(workspaces.map((w) => (w.id === data.id ? data : w)));
-  };
-
-  const handleDeleteWorkspace = (id) => {
-    setWorkspaces(workspaces.filter((w) => w.id !== id));
-    if (selectedWorkspace?.id === id) {
-      setSelectedWorkspace(workspaces[0] || null);
+  const fetchWorkspaces = async () => {
+    try {
+      setLoading(true);
+      const data = await workspaceAPI.getAll();
+      setWorkspaces(data);
+    } catch (error) {
+      console.error('Error fetching workspaces:', error);
+    } finally {
+      setLoading(false);
     }
   };
 
-  const handleCreateProject = (data) => {
-    const newProject = { ...data, id: Date.now(), is_active: true };
-    setProjects([...projects, newProject]);
+  const handleCreateWorkspace = async (data) => {
+    try {
+      const newWorkspace = await workspaceAPI.create(data);
+      setWorkspaces([...workspaces, newWorkspace]);
+      return newWorkspace;
+    } catch (error) {
+      console.error('Error creating workspace:', error);
+      throw error;
+    }
   };
 
-  const handleDeleteProject = (id) => {
-    setProjects(projects.filter((p) => p.id !== id));
-    if (selectedProject?.id === id) {
-      setSelectedProject(null);
+  const handleUpdateWorkspace = async (data) => {
+    try {
+      const updatedWorkspace = await workspaceAPI.update(data.id, data);
+      setWorkspaces(workspaces.map((w) => (w.id === data.id ? updatedWorkspace : w)));
+      return updatedWorkspace;
+    } catch (error) {
+      console.error('Error updating workspace:', error);
+      throw error;
+    }
+  };
+
+  const handleDeleteWorkspace = async (id) => {
+    try {
+      await workspaceAPI.delete(id);
+      setWorkspaces(workspaces.filter((w) => w.id !== id));
+    } catch (error) {
+      console.error('Error deleting workspace:', error);
+      throw error;
+    }
+  };
+
+  const handleCreateProject = async (workspaceId, data) => {
+    try {
+      const projectData = { ...data, workspace_id: workspaceId };
+      const newProject = await projectAPI.create(projectData);
+      await fetchWorkspaces(); // Refresh workspaces to get updated projects
+      return newProject;
+    } catch (error) {
+      console.error('Error creating project:', error);
+      throw error;
+    }
+  };
+
+  const handleDeleteProject = async (workspaceId, projectId) => {
+    try {
+      await projectAPI.delete(projectId);
+      await fetchWorkspaces(); // Refresh workspaces to get updated projects
+    } catch (error) {
+      console.error('Error deleting project:', error);
+      throw error;
     }
   };
 
@@ -64,16 +90,23 @@ const Layout = () => {
     setSkills(skills.filter((s) => s.id !== id));
   };
 
+  const handleSaveEntry = async (entry) => {
+    try {
+      const newEntry = await entryAPI.create(entry);
+      setEntries([...entries, newEntry]);
+      return newEntry;
+    } catch (error) {
+      console.error('Error saving entry:', error);
+      throw error;
+    }
+  };
+
   const sharedProps = {
     workspaces,
-    projects,
     entries,
     skills,
     skillLogs,
-    selectedWorkspace,
-    selectedProject,
-    onSelectWorkspace: setSelectedWorkspace,
-    onSelectProject: setSelectedProject,
+    loading,
     onCreateWorkspace: handleCreateWorkspace,
     onUpdateWorkspace: handleUpdateWorkspace,
     onDeleteWorkspace: handleDeleteWorkspace,
@@ -81,37 +114,16 @@ const Layout = () => {
     onDeleteProject: handleDeleteProject,
     onAddSkill: handleAddSkill,
     onDeleteSkill: handleDeleteSkill,
-    onSaveEntry: (entry) => setEntries([...entries, { ...entry, id: Date.now() }]),
+    onSaveEntry: handleSaveEntry,
+    fetchWorkspaces,
   };
 
   return (
     <div className="flex h-screen font-sans bg-stone-50 text-stone-800 overflow-hidden">
-      <Sidebar
-        workspaces={workspaces}
-        projects={projects}
-        selectedWorkspace={selectedWorkspace}
-        selectedProject={selectedProject}
-        onSelectWorkspace={setSelectedWorkspace}
-        onSelectProject={setSelectedProject}
-        onCreateWorkspace={() => setShowWorkspaceModal(true)}
-        onCreateProject={() => setShowProjectModal(true)}
-      />
+      <Sidebar />
       <main className="flex-1 flex flex-col overflow-hidden">
         <Outlet context={sharedProps} />
       </main>
-
-      <WorkspaceModal
-        isOpen={showWorkspaceModal}
-        onClose={() => setShowWorkspaceModal(false)}
-        onSave={handleCreateWorkspace}
-      />
-
-      <ProjectModal
-        isOpen={showProjectModal}
-        onClose={() => setShowProjectModal(false)}
-        onSave={handleCreateProject}
-        workspace={selectedWorkspace}
-      />
     </div>
   );
 };

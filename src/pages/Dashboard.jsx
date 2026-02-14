@@ -1,20 +1,39 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { useLocation, useOutletContext } from 'react-router-dom';
 import { Plus } from 'lucide-react';
 import Today from './Today';
 import Week from './Week';
 import Calendar from './Calendar';
 import EntryModal from '../components/modals/EntryModal';
+import { entryAPI } from '../services/workspaces';
 
 const Dashboard = () => {
   const location = useLocation();
   const context = useOutletContext();
-  const { selectedWorkspace, selectedProject, onSaveEntry } = context;
+  const { workspaces, onSaveEntry } = context;
 
   const [currentDate, setCurrentDate] = useState(new Date());
   const [selectedDate, setSelectedDate] = useState(new Date());
-  const [entries, setEntries] = useState({});
+  const [entries, setEntries] = useState([]);
   const [showEntryModal, setShowEntryModal] = useState(false);
+  const [loading, setLoading] = useState(true);
+
+  // Fetch today's entries
+  useEffect(() => {
+    fetchTodayEntries();
+  }, []);
+
+  const fetchTodayEntries = async () => {
+    try {
+      setLoading(true);
+      const data = await entryAPI.getToday();
+      setEntries(data);
+    } catch (error) {
+      console.error('Error fetching entries:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   // Calculate streak
   const streak = useMemo(() => {
@@ -39,18 +58,14 @@ const Dashboard = () => {
     return currentStreak;
   }, [entries]);
 
-  const handleAddEntry = (entryData) => {
-    const dateKey = selectedDate.toISOString().split('T')[0];
-    const newEntry = {
-      ...entryData,
-      timestamp: new Date().toISOString(),
-      id: Date.now(),
-    };
-    setEntries({
-      ...entries,
-      [dateKey]: [...(entries[dateKey] || []), newEntry],
-    });
-    onSaveEntry(newEntry);
+  const handleAddEntry = async (entryData) => {
+    try {
+      await onSaveEntry(entryData);
+      // Refresh entries after saving
+      await fetchTodayEntries();
+    } catch (error) {
+      console.error('Error saving entry:', error);
+    }
   };
 
   const formatDate = (date) => {
@@ -113,7 +128,7 @@ const Dashboard = () => {
       <div className="flex-1 overflow-y-auto p-12">
         {location.pathname === '/today' || location.pathname === '/' ? (
           <Today
-            entries={entries}
+            entries={loading ? [] : entries}
             selectedDate={selectedDate}
             onOpenModal={() => setShowEntryModal(true)}
           />
@@ -137,8 +152,7 @@ const Dashboard = () => {
         isOpen={showEntryModal}
         onClose={() => setShowEntryModal(false)}
         onSave={handleAddEntry}
-        selectedWorkspace={selectedWorkspace}
-        selectedProject={selectedProject}
+        workspaces={workspaces}
       />
     </>
   );

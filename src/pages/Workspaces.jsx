@@ -14,7 +14,6 @@ const WORKSPACE_ICONS = {
 const Workspaces = () => {
   const {
     workspaces = [],
-    projects = [],
     onCreateWorkspace,
     onUpdateWorkspace,
     onDeleteWorkspace,
@@ -37,8 +36,8 @@ const Workspaces = () => {
     setShowProjectModal(true);
   };
 
-  const getProjectsForWorkspace = (workspaceId) => {
-    return projects.filter((p) => p.workspace_id === workspaceId);
+  const getProjectsForWorkspace = (workspace) => {
+    return workspace.projects || [];
   };
 
   return (
@@ -113,7 +112,7 @@ const Workspaces = () => {
                     <div className="flex justify-between items-center mb-4">
                       <h4 className="text-sm font-semibold text-stone-700 flex items-center gap-2">
                         <FolderOpen size={16} />
-                        Projects ({getProjectsForWorkspace(workspace.id).length})
+                        Projects ({getProjectsForWorkspace(workspace).length})
                       </h4>
                       <button
                         onClick={() => handleCreateProject(workspace)}
@@ -123,11 +122,11 @@ const Workspaces = () => {
                       </button>
                     </div>
 
-                    {getProjectsForWorkspace(workspace.id).length === 0 ? (
+                    {getProjectsForWorkspace(workspace).length === 0 ? (
                       <p className="text-sm text-stone-400 italic py-4">No projects yet</p>
                     ) : (
                       <div className="grid grid-cols-3 gap-3">
-                        {getProjectsForWorkspace(workspace.id).map((project) => (
+                        {getProjectsForWorkspace(workspace).map((project) => (
                           <div
                             key={project.id}
                             className="flex items-center justify-between p-4 bg-stone-50 rounded-lg hover:bg-stone-100 transition-colors group"
@@ -139,7 +138,7 @@ const Workspaces = () => {
                               </span>
                             </div>
                             <button
-                              onClick={() => onDeleteProject(project.id)}
+                              onClick={() => onDeleteProject(workspace.id, project.id)}
                               className="opacity-0 group-hover:opacity-100 p-1 text-stone-400 hover:text-red-600 transition-all"
                             >
                               <Trash2 size={14} />
@@ -178,7 +177,7 @@ const Workspaces = () => {
           setShowProjectModal(false);
           setSelectedProject(null);
         }}
-        onSave={onCreateProject}
+        onSave={(data) => onCreateProject(selectedWorkspace?.id, data)}
         project={selectedProject}
         workspace={selectedWorkspace}
       />

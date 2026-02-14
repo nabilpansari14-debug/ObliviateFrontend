@@ -1,58 +1,56 @@
 import React, { useState } from 'react';
-import { X, Check, Smile, Zap, Tag as TagIcon, Target } from 'lucide-react';
+import { X, Check } from 'lucide-react';
 
-const ENTRY_TYPES = [
-  { value: 'daily', label: 'Daily Log', icon: '📝', color: 'blue' },
-  { value: 'weekly', label: 'Weekly Summary', icon: '📊', color: 'purple' },
-  { value: 'monthly', label: 'Monthly Reflection', icon: '📅', color: 'indigo' },
-  { value: 'achievement', label: 'Achievement', icon: '🏆', color: 'yellow' },
-  { value: 'learning', label: 'Learning', icon: '💡', color: 'green' },
-  { value: 'mistake', label: 'Mistake', icon: '⚠️', color: 'red' },
-  { value: 'idea', label: 'Idea', icon: '💭', color: 'pink' },
-  { value: 'future_plan', label: 'Future Plan', icon: '🎯', color: 'cyan' },
-  { value: 'note', label: 'Note', icon: '📌', color: 'gray' },
-];
+const EntryModal = ({ isOpen, onClose, onSave, workspaces }) => {
+  const getDefaultDateTime = () => {
+    const now = new Date();
+    const date = now.toISOString().split('T')[0];
+    const time = now.toTimeString().slice(0, 5); // HH:MM format
+    return { date, time };
+  };
 
-const MOOD_LEVELS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
-const ENERGY_LEVELS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
-
-const EntryModal = ({ isOpen, onClose, onSave, selectedWorkspace, selectedProject }) => {
   const [formData, setFormData] = useState({
+    period: 'daily',
+    workspace_id: '',
+    project_id: '',
     title: '',
-    content: '',
-    entry_type: 'daily',
-    mood: null,
-    energy_level: null,
-    tags: [],
-    skills: [],
+    description: '',
+    entry_date: getDefaultDateTime().date,
+    entry_time: getDefaultDateTime().time,
   });
 
-  const [newTag, setNewTag] = useState('');
-
   const handleSave = () => {
-    if (formData.title.trim() && formData.content.trim()) {
-      onSave({
-        ...formData,
-        workspace_id: selectedWorkspace?.id,
-        project_id: selectedProject?.id,
-        entry_date: new Date().toISOString().split('T')[0],
-      });
+    if (formData.title.trim()) {
+      // Combine date and time into entry_date
+      const entryDate = formData.entry_date || getDefaultDateTime().date;
+      const entryTime = formData.entry_time || getDefaultDateTime().time;
+      
+      const entryData = {
+        period: formData.period,
+        workspace_id: formData.workspace_id || null,
+        project_ids: formData.project_id ? [parseInt(formData.project_id)] : [],
+        title: formData.title,
+        description: formData.description.trim() || '',
+        entry_date: entryDate,
+        entry_time: entryTime,
+      };
+      onSave(entryData);
       resetForm();
       onClose();
     }
   };
 
   const resetForm = () => {
+    const { date, time } = getDefaultDateTime();
     setFormData({
+      period: 'daily',
+      workspace_id: '',
+      project_id: '',
       title: '',
-      content: '',
-      entry_type: 'daily',
-      mood: null,
-      energy_level: null,
-      tags: [],
-      skills: [],
+      description: '',
+      entry_date: date,
+      entry_time: time,
     });
-    setNewTag('');
   };
 
   const handleClose = () => {
@@ -60,20 +58,11 @@ const EntryModal = ({ isOpen, onClose, onSave, selectedWorkspace, selectedProjec
     onClose();
   };
 
-  const addTag = () => {
-    if (newTag.trim() && !formData.tags.includes(newTag.trim())) {
-      setFormData({ ...formData, tags: [...formData.tags, newTag.trim()] });
-      setNewTag('');
-    }
-  };
-
-  const removeTag = (tagToRemove) => {
-    setFormData({ ...formData, tags: formData.tags.filter((tag) => tag !== tagToRemove) });
-  };
 
   if (!isOpen) return null;
 
-  const selectedType = ENTRY_TYPES.find((type) => type.value === formData.entry_type);
+  const selectedWorkspace = workspaces?.find(w => w.id === parseInt(formData.workspace_id));
+  const workspaceProjects = selectedWorkspace?.projects || [];
 
   return (
     <div
@@ -81,20 +70,14 @@ const EntryModal = ({ isOpen, onClose, onSave, selectedWorkspace, selectedProjec
       onClick={handleClose}
     >
       <div
-        className="bg-white rounded-2xl w-[90%] max-w-4xl shadow-2xl animate-modalSlide my-8"
+        className="bg-white rounded-2xl w-[90%] max-w-2xl shadow-2xl animate-modalSlide my-8"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
         <div className="flex justify-between items-center p-8 pb-6 border-b border-stone-100">
-          <div className="flex items-center gap-3">
-            <span className="text-3xl">{selectedType?.icon}</span>
-            <div>
-              <h3 className="text-2xl font-semibold text-stone-900">New Entry</h3>
-              <p className="text-sm text-stone-500">
-                {selectedWorkspace?.name}
-                {selectedProject && ` → ${selectedProject.name}`}
-              </p>
-            </div>
+          <div>
+            <h3 className="text-2xl font-semibold text-stone-900">New Entry</h3>
+            <p className="text-sm text-stone-500">Create a new log entry</p>
           </div>
           <button
             onClick={handleClose}
@@ -105,25 +88,91 @@ const EntryModal = ({ isOpen, onClose, onSave, selectedWorkspace, selectedProjec
         </div>
 
         {/* Body */}
-        <div className="p-8 space-y-6 max-h-[70vh] overflow-y-auto">
-          {/* Entry Type Selection */}
-          <div>
-            <label className="block text-sm font-semibold text-stone-700 mb-3">Entry Type</label>
-            <div className="grid grid-cols-3 gap-2">
-              {ENTRY_TYPES.map((type) => (
-                <button
-                  key={type.value}
-                  onClick={() => setFormData({ ...formData, entry_type: type.value })}
-                  className={`flex items-center gap-2 p-3 rounded-lg border-2 transition-all text-left ${
-                    formData.entry_type === type.value
-                      ? 'border-amber-500 bg-amber-50 text-amber-900'
-                      : 'border-stone-200 hover:border-stone-300 text-stone-700'
-                  }`}
-                >
-                  <span className="text-xl">{type.icon}</span>
-                  <span className="text-sm font-medium">{type.label}</span>
-                </button>
-              ))}
+        <div className="p-8 space-y-6 max-h-[60vh] overflow-y-auto">
+          {/* Entry Type and Workspace Row */}
+          <div className="grid grid-cols-2 gap-4">
+            {/* Period Dropdown */}
+            <div>
+              <label className="block text-sm font-semibold text-stone-700 mb-2">Entry Type</label>
+              <select
+                value={formData.period}
+                onChange={(e) => setFormData({ ...formData, period: e.target.value })}
+                className="w-full px-4 py-3 border-[1.5px] border-stone-200 rounded-lg text-base transition-all focus:outline-none focus:border-amber-500 focus:ring-4 focus:ring-amber-500/10 bg-white"
+              >
+                <option value="daily">📝 Daily Log</option>
+                <option value="weekly">📊 Weekly Update</option>
+                <option value="monthly">📅 Monthly Update</option>
+              </select>
+            </div>
+
+            {/* Workspace Dropdown */}
+            <div>
+              <label className="block text-sm font-semibold text-stone-700 mb-2">
+                Workspace <span className="text-stone-400 font-normal">(optional)</span>
+              </label>
+              <select
+                value={formData.workspace_id}
+                onChange={(e) => setFormData({ ...formData, workspace_id: e.target.value, project_id: '' })}
+                className="w-full px-4 py-3 border-[1.5px] border-stone-200 rounded-lg text-base transition-all focus:outline-none focus:border-amber-500 focus:ring-4 focus:ring-amber-500/10 bg-white"
+              >
+                <option value="">None (Personal)</option>
+                {workspaces?.map((workspace) => {
+                  const icons = {
+                    company: '🏢',
+                    personal: '👤',
+                    freelance: '💼',
+                    startup: '🚀',
+                  };
+                  return (
+                    <option key={workspace.id} value={workspace.id}>
+                      {icons[workspace.workspace_type] || '📁'} {workspace.name}
+                    </option>
+                  );
+                })}
+              </select>
+            </div>
+          </div>
+
+          {/* Projects Row (only show if workspace selected and has projects) */}
+          {formData.workspace_id && workspaceProjects.length > 0 && (
+            <div>
+              <label className="block text-sm font-semibold text-stone-700 mb-2">
+                Project <span className="text-stone-400 font-normal">(optional)</span>
+              </label>
+              <select
+                value={formData.project_id}
+                onChange={(e) => setFormData({ ...formData, project_id: e.target.value })}
+                className="w-full px-4 py-3 border-[1.5px] border-stone-200 rounded-lg text-base transition-all focus:outline-none focus:border-amber-500 focus:ring-4 focus:ring-amber-500/10 bg-white"
+              >
+                <option value="">None</option>
+                {workspaceProjects.map((project) => (
+                  <option key={project.id} value={project.id}>
+                    {project.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          {/* Date and Time Row */}
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <label className="block text-sm font-semibold text-stone-700 mb-2">Date</label>
+              <input
+                type="date"
+                value={formData.entry_date}
+                onChange={(e) => setFormData({ ...formData, entry_date: e.target.value })}
+                className="w-full px-4 py-3 border-[1.5px] border-stone-200 rounded-lg text-base transition-all focus:outline-none focus:border-amber-500 focus:ring-4 focus:ring-amber-500/10 bg-white"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-semibold text-stone-700 mb-2">Time</label>
+              <input
+                type="time"
+                value={formData.entry_time}
+                onChange={(e) => setFormData({ ...formData, entry_time: e.target.value })}
+                className="w-full px-4 py-3 border-[1.5px] border-stone-200 rounded-lg text-base transition-all focus:outline-none focus:border-amber-500 focus:ring-4 focus:ring-amber-500/10 bg-white"
+              />
             </div>
           </div>
 
@@ -136,124 +185,36 @@ const EntryModal = ({ isOpen, onClose, onSave, selectedWorkspace, selectedProjec
               placeholder="What's this entry about?"
               value={formData.title}
               onChange={(e) => setFormData({ ...formData, title: e.target.value })}
+              autoFocus
             />
           </div>
 
-          {/* Content */}
+          {/* Description */}
           <div>
-            <label className="block text-sm font-semibold text-stone-700 mb-2">Content</label>
-            <textarea
-              className="w-full min-h-[200px] p-4 border-[1.5px] border-stone-200 rounded-lg text-base leading-relaxed resize-y transition-all focus:outline-none focus:border-amber-500 focus:ring-4 focus:ring-amber-500/10"
-              placeholder="Write your thoughts..."
-              value={formData.content}
-              onChange={(e) => setFormData({ ...formData, content: e.target.value })}
-            />
-          </div>
-
-          {/* Mood & Energy in a Grid */}
-          <div className="grid grid-cols-2 gap-6">
-            {/* Mood */}
-            <div>
-              <label className="flex items-center gap-2 text-sm font-semibold text-stone-700 mb-3">
-                <Smile size={16} />
-                Mood
-              </label>
-              <div className="flex gap-1">
-                {MOOD_LEVELS.map((level) => (
-                  <button
-                    key={level}
-                    onClick={() => setFormData({ ...formData, mood: level })}
-                    className={`flex-1 h-10 rounded-lg text-sm font-semibold transition-all ${
-                      formData.mood === level
-                        ? 'bg-amber-500 text-white shadow-md'
-                        : 'bg-stone-100 text-stone-600 hover:bg-stone-200'
-                    }`}
-                  >
-                    {level}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Energy */}
-            <div>
-              <label className="flex items-center gap-2 text-sm font-semibold text-stone-700 mb-3">
-                <Zap size={16} />
-                Energy Level
-              </label>
-              <div className="flex gap-1">
-                {ENERGY_LEVELS.map((level) => (
-                  <button
-                    key={level}
-                    onClick={() => setFormData({ ...formData, energy_level: level })}
-                    className={`flex-1 h-10 rounded-lg text-sm font-semibold transition-all ${
-                      formData.energy_level === level
-                        ? 'bg-emerald-500 text-white shadow-md'
-                        : 'bg-stone-100 text-stone-600 hover:bg-stone-200'
-                    }`}
-                  >
-                    {level}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          {/* Tags */}
-          <div>
-            <label className="flex items-center gap-2 text-sm font-semibold text-stone-700 mb-3">
-              <TagIcon size={16} />
-              Tags
+            <label className="block text-sm font-semibold text-stone-700 mb-2">
+              Description <span className="text-stone-400 font-normal">(optional)</span>
             </label>
-            <div className="flex gap-2 mb-2">
-              <input
-                type="text"
-                className="flex-1 px-4 py-2 border-[1.5px] border-stone-200 rounded-lg text-sm transition-all focus:outline-none focus:border-amber-500 focus:ring-4 focus:ring-amber-500/10"
-                placeholder="Add a tag..."
-                value={newTag}
-                onChange={(e) => setNewTag(e.target.value)}
-                onKeyPress={(e) => e.key === 'Enter' && (e.preventDefault(), addTag())}
-              />
-              <button
-                onClick={addTag}
-                className="px-4 py-2 bg-stone-900 text-white rounded-lg text-sm font-semibold hover:bg-stone-800 transition-colors"
-              >
-                Add
-              </button>
-            </div>
-            {formData.tags.length > 0 && (
-              <div className="flex flex-wrap gap-2">
-                {formData.tags.map((tag) => (
-                  <span
-                    key={tag}
-                    className="inline-flex items-center gap-1 px-3 py-1 bg-amber-100 text-amber-800 rounded-full text-sm font-medium"
-                  >
-                    {tag}
-                    <button
-                      onClick={() => removeTag(tag)}
-                      className="hover:text-amber-900 transition-colors"
-                    >
-                      <X size={14} />
-                    </button>
-                  </span>
-                ))}
-              </div>
-            )}
+            <textarea
+              className="w-full min-h-[150px] p-4 border-[1.5px] border-stone-200 rounded-lg text-base leading-relaxed resize-y transition-all focus:outline-none focus:border-amber-500 focus:ring-4 focus:ring-amber-500/10"
+              placeholder="Write your thoughts... (optional)"
+              value={formData.description}
+              onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+            />
           </div>
         </div>
 
         {/* Footer */}
-        <div className="flex justify-end gap-4 p-4 pt-0 pb-8 px-8 border-t border-stone-100 mt-6">
+        <div className="flex justify-end gap-4 px-8 py-6 border-t border-stone-100">
           <button
             onClick={handleClose}
-            className="px-6 py-3.5 bg-transparent text-stone-600 border-[1.5px] border-stone-200 rounded-lg text-sm font-semibold hover:bg-stone-50 hover:border-stone-300 transition-colors"
+            className="px-6 py-3 bg-transparent text-stone-600 border-[1.5px] border-stone-200 rounded-lg text-sm font-semibold hover:bg-stone-50 hover:border-stone-300 transition-colors"
           >
             Cancel
           </button>
           <button
             onClick={handleSave}
-            disabled={!formData.title.trim() || !formData.content.trim()}
-            className="flex items-center gap-2 px-6 py-3.5 bg-stone-900 text-white rounded-lg text-sm font-semibold hover:bg-stone-800 hover:-translate-y-0.5 hover:shadow-lg transition-all shadow-md disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:transform-none"
+            disabled={!formData.title.trim()}
+            className="flex items-center gap-2 px-6 py-3 bg-stone-900 text-white rounded-lg text-sm font-semibold hover:bg-stone-800 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <Check size={18} />
             Save Entry
