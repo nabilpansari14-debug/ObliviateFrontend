@@ -7,21 +7,30 @@ const ProjectModal = ({ isOpen, onClose, onSave, project = null, workspace }) =>
     description: '',
   });
 
+  // Reset form when modal opens/closes or project changes
   useEffect(() => {
-    if (project) {
-      setFormData({
-        name: project.name,
-        description: project.description || '',
-      });
-    } else {
-      setFormData({ name: '', description: '' });
+    if (isOpen) {
+      if (project) {
+        setFormData({
+          name: project.name || '',
+          description: project.description || '',
+        });
+      } else {
+        setFormData({ name: '', description: '' });
+      }
     }
-  }, [project, isOpen]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen]);
 
-  const handleSave = () => {
+  const handleSave = async () => {
     if (formData.name.trim()) {
-      onSave({ ...formData, workspace_id: workspace?.id });
-      handleClose();
+      try {
+        await onSave(formData);
+        handleClose();
+      } catch (error) {
+        console.error('Error saving project:', error);
+        // Error handling - could show a toast notification here
+      }
     }
   };
 

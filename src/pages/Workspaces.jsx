@@ -19,6 +19,7 @@ const Workspaces = () => {
     onDeleteWorkspace,
     onCreateProject,
     onDeleteProject,
+    fetchWorkspaces,
   } = useOutletContext();
   const [showWorkspaceModal, setShowWorkspaceModal] = useState(false);
   const [showProjectModal, setShowProjectModal] = useState(false);
@@ -99,7 +100,18 @@ const Workspaces = () => {
                         <Edit size={18} />
                       </button>
                       <button
-                        onClick={() => onDeleteWorkspace(workspace.id)}
+                        onClick={async () => {
+                          if (window.confirm(`Are you sure you want to delete "${workspace.name}"?`)) {
+                            try {
+                              await onDeleteWorkspace(workspace.id);
+                              if (fetchWorkspaces) {
+                                await fetchWorkspaces();
+                              }
+                            } catch (error) {
+                              console.error('Error deleting workspace:', error);
+                            }
+                          }
+                        }}
                         className="p-2 text-stone-500 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
                       >
                         <Trash2 size={18} />
@@ -138,7 +150,18 @@ const Workspaces = () => {
                               </span>
                             </div>
                             <button
-                              onClick={() => onDeleteProject(workspace.id, project.id)}
+                              onClick={async () => {
+                                if (window.confirm(`Are you sure you want to delete "${project.name}"?`)) {
+                                  try {
+                                    await onDeleteProject(workspace.id, project.id);
+                                    if (fetchWorkspaces) {
+                                      await fetchWorkspaces();
+                                    }
+                                  } catch (error) {
+                                    console.error('Error deleting project:', error);
+                                  }
+                                }
+                              }}
                               className="opacity-0 group-hover:opacity-100 p-1 text-stone-400 hover:text-red-600 transition-all"
                             >
                               <Trash2 size={14} />
@@ -161,11 +184,20 @@ const Workspaces = () => {
           setShowWorkspaceModal(false);
           setSelectedWorkspace(null);
         }}
-        onSave={(data) => {
-          if (selectedWorkspace) {
-            onUpdateWorkspace({ ...data, id: selectedWorkspace.id });
-          } else {
-            onCreateWorkspace(data);
+        onSave={async (data) => {
+          try {
+            if (selectedWorkspace) {
+              await onUpdateWorkspace({ ...data, id: selectedWorkspace.id });
+            } else {
+              await onCreateWorkspace(data);
+            }
+            // Refresh workspaces after save
+            if (fetchWorkspaces) {
+              await fetchWorkspaces();
+            }
+          } catch (error) {
+            console.error('Error saving workspace:', error);
+            throw error; // Re-throw so modal can handle it
           }
         }}
         workspace={selectedWorkspace}
@@ -177,7 +209,15 @@ const Workspaces = () => {
           setShowProjectModal(false);
           setSelectedProject(null);
         }}
-        onSave={(data) => onCreateProject(selectedWorkspace?.id, data)}
+        onSave={async (data) => {
+          try {
+            await onCreateProject(selectedWorkspace?.id, data);
+            // Workspaces will be refreshed by onCreateProject which calls fetchWorkspaces
+          } catch (error) {
+            console.error('Error saving project:', error);
+            throw error; // Re-throw so modal can handle it
+          }
+        }}
         project={selectedProject}
         workspace={selectedWorkspace}
       />

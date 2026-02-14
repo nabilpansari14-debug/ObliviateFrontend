@@ -14,21 +14,30 @@ const WorkspaceModal = ({ isOpen, onClose, onSave, workspace = null }) => {
     workspace_type: 'company',
   });
 
+  // Reset form when modal opens/closes or workspace changes
   useEffect(() => {
-    if (workspace) {
-      setFormData({
-        name: workspace.name,
-        workspace_type: workspace.workspace_type,
-      });
-    } else {
-      setFormData({ name: '', workspace_type: 'company' });
+    if (isOpen) {
+      if (workspace) {
+        setFormData({
+          name: workspace.name || '',
+          workspace_type: workspace.workspace_type || 'company',
+        });
+      } else {
+        setFormData({ name: '', workspace_type: 'company' });
+      }
     }
-  }, [workspace, isOpen]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen]);
 
-  const handleSave = () => {
+  const handleSave = async () => {
     if (formData.name.trim()) {
-      onSave(formData);
-      handleClose();
+      try {
+        await onSave(formData);
+        handleClose();
+      } catch (error) {
+        console.error('Error saving workspace:', error);
+        // Error handling - could show a toast notification here
+      }
     }
   };
 
